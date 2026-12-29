@@ -1,0 +1,16 @@
+<pre id="out"></pre>
+<script type="module">
+    import create from "./bf.js";
+
+    let out = "";
+    const bf = await create({ stdout: (c) => (out += String.fromCharCode(c)) });
+
+    bf.ccall("bf_load", "boolean", ["string"], ["++++++++[>++++++++<-]>+."]);
+    let steps = 0;
+    while (bf._bf_step() === 0) steps++;
+
+    const start = bf._bf_tape();
+    const cells = [...bf.HEAPU8.slice(start, start + 5)];
+    document.querySelector("#out").textContent =
+        `output: ${out}\nsteps: ${steps}\ntape: ${cells}`;
+</script>

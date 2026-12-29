@@ -18,7 +18,7 @@ make
 `make` builds with AddressSanitizer and UndefinedBehaviorSanitizer switched on, which is good for catching bugs but slow. For a fast build:
 
 ```sh
-clang -std=c17 -O2 bf.c -o bf_fast
+make bf_fast
 ```
 
 Programs read from standard input:
@@ -46,6 +46,24 @@ Error positions count commands from 0, ignoring comments.
 2. **Match** the brackets using a stack, and store each one's partner in a jump table.
 3. **Run** the commands, using the table to jump straight to the other end of a loop.
 
+## In the browser
+
+The interpreter runs one command at a time, so it can also be compiled to WebAssembly and stepped through from JavaScript. You need [Emscripten](https://emscripten.org/).
+
+```sh
+mkdir -p web
+make web/bf.js
+python3 -m http.server -d web
+```
+
+Then open `http://localhost:8000/test.html`.
+
+| File | What it does |
+| --- | --- |
+| `machine.c` | The interpreter |
+| `main.c` | The command line version |
+| `web.c` | The browser version |
+
 ## Tests
 
 `tests/` has valid and broken bracket programs. `programs/` has small programs that check loops, input, wrapping and both ends of the tape.
@@ -60,9 +78,9 @@ Timed on an M4 Max MacBook:
 
 | Program | Build | Time |
 | --- | --- | --- |
-| Mandelbrot | `bf_fast` | 8.8s |
-| Mandelbrot | `bf` (sanitizers on) | 41.5s |
-| Hello World, inside `dbfi`, inside `dbfi` | `bf_fast` | 11.7s |
+| Mandelbrot | `bf_fast` | 19.0s |
+| Mandelbrot | `bf` (sanitizers on) | 151.8s |
+| Hello World, inside `dbfi`, inside `dbfi` | `bf_fast` | 27.4s |
 
 `dbfi` is a Brainfuck interpreter written in Brainfuck, so that last one is an interpreter running an interpreter running an interpreter. To try it, save `dbfi.b` as `programs/dbfi.bf`, then:
 
