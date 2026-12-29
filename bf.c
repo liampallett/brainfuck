@@ -6,6 +6,17 @@
 
 #define TAPE_SIZE 30000
 
+typedef struct {
+    const char *source;
+    size_t length;
+    size_t *jump;
+    uint8_t *tape;
+    size_t dp;
+    size_t ip;
+} Machine;
+
+typedef enum { STEP_CONTINUE, STEP_COMPLETE, STEP_ERROR } StepResult;
+
 bool is_command(char c) {
     switch (c) {
         case '>':
@@ -113,69 +124,101 @@ size_t *match_brackets(const char *source, size_t length) {
     return jump;
 }
 
-bool run(const char *source, size_t length, const size_t *jump) {
-    uint8_t *tape = calloc(TAPE_SIZE, sizeof *tape);
+StepResult step(Machine *m) {
+    if (m->ip >= m->length) {
+        return STEP_COMPLETE;
+    }
+
+    char command = m->source[m->ip];
+
+    switch (command) {
+        case '>':
+            if (m->dp == TAPE_SIZE - 1) {
+                fprintf(stderr, "tape overflow at command %zu\n", m->ip);
+                return STEP_ERROR;
+            }
+
+            m->dp++;
+            break;
+        case '<':
+            if (m->dp == 0) {
+                fprintf(stderr, "tape underflow at command %zu\n", m->ip);
+                return STEP_ERROR;
+            }
+
+            m->dp--;
+            break;
+        case '+':
+            m->tape[m->dp]++;
+            break;
+        case '-':
+            m->tape[m->dp]--;
+            break;
+        case '.':
+            putchar(m->tape[m->dp]);
+            break;
+        case ',': {
+            fflush(stdout);
+            int key = getchar();
+            if (key == EOF) {
+                m->tape[m->dp] = 0;
+            } else {
+                m->tape[m->dp] = (uint8_t)key;
+            }
+            break;
+        }
+        case '[':
+            if (m->tape[m->dp] == 0) {
+                m->ip = m->jump[m->ip];
+            }
+            break;
+        case ']':
+            if (m->tape[m->dp] != 0) {
+                m->ip = m->jump[m->ip];
+            }
+            break;
+    }
+
+    m->ip++;
+
+    return STEP_CONTINUE;
+}
+
+bool machine_init(Machine *m, const char *source, size_t length) {
+    m->source = source;
+    m->length = length;
+
+    size_t *jump = match_brackets(source, length);
+    if (jump == NULL) {
+        return false;
+    }
+    m->jump = jump;
+
+    uint8_t *tape = calloc(TAPE_SIZE, sizeof *m->tape);
     if (tape == NULL) {
+        free(jump);
         perror("calloc");
         return false;
     }
-    size_t dp = 0;
+    m->tape = tape;
 
-    for (size_t ip = 0; ip < length; ip++) {
-        char command = source[ip];
-        switch (command) {
-            case '>':
-                if (dp == TAPE_SIZE - 1) {
-                    fprintf(stderr, "tape overflow at command %zu\n", ip);
-                    free(tape);
-                    return false;
-                }
+    m->dp = 0;
+    m->ip = 0;
 
-                dp++;
-                break;
-            case '<':
-                if (dp == 0) {
-                    fprintf(stderr, "tape underflow at command %zu\n", ip);
-                    free(tape);
-                    return false;
-                }
-
-                dp--;
-                break;
-            case '+':
-                tape[dp]++;
-                break;
-            case '-':
-                tape[dp]--;
-                break;
-            case '.':
-                putchar(tape[dp]);
-                break;
-            case ',': {
-                fflush(stdout);
-                int key = getchar();
-                if (key == EOF) {
-                    tape[dp] = 0;
-                } else {
-                    tape[dp] = (uint8_t)key;
-                }
-                break;
-            }
-            case '[':
-                if (tape[dp] == 0) {
-                    ip = jump[ip];
-                }
-                break;
-            case ']':
-                if (tape[dp] != 0) {
-                    ip = jump[ip];
-                }
-                break;
-        }
-    }
-
-    free(tape);
     return true;
+}
+
+bool run(Machine *m) {
+    StepResult now = STEP_CONTINUE;
+    while (now == STEP_CONTINUE) {
+        now = step(m);
+    }
+    return now == STEP_COMPLETE;
+}
+
+void machine_free(Machine *m) {
+    free(m->jump);
+    free(m->tape);
 }
 
 int main(int argc, char *argv[]) {
@@ -190,18 +233,19 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    size_t *jump = match_brackets(source, length);
-    if (jump == NULL) {
+    Machine m;
+    bool machine_success = machine_init(&m, source, length);
+    if (!machine_success) {
+        fprintf(stderr, "machine construction failed\n");
         free(source);
         return 1;
     }
 
-    bool success = run(source, length, jump);
+    bool run_success = run(&m);
+    machine_free(&m);
     free(source);
-    free(jump);
-
-    if (!success) {
-        fprintf(stderr, "program execution failed\n");
+    if (!run_success) {
+        fprintf(stderr, "run failed\n");
         return 1;
     }
 
