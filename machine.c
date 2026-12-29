@@ -1,21 +1,7 @@
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
+#include "machine.h"
+
 #include <stdio.h>
 #include <stdlib.h>
-
-#define TAPE_SIZE 30000
-
-typedef struct {
-    const char *source;
-    size_t length;
-    size_t *jump;
-    uint8_t *tape;
-    size_t dp;
-    size_t ip;
-} Machine;
-
-typedef enum { STEP_CONTINUE, STEP_COMPLETE, STEP_ERROR } StepResult;
 
 bool is_command(char c) {
     switch (c) {
@@ -33,52 +19,7 @@ bool is_command(char c) {
     }
 }
 
-char *read_program(const char *path, size_t *out_len) {
-    FILE *file = fopen(path, "rb");
-    if (file == NULL) {
-        perror(path);
-        return NULL;
-    }
-
-    int seek = fseek(file, 0, SEEK_END);
-    if (seek != 0) {
-        perror(path);
-        fclose(file);
-        return NULL;
-    }
-
-    long length = ftell(file);
-    if (length == -1) {
-        perror(path);
-        fclose(file);
-        return NULL;
-    }
-
-    rewind(file);
-    char *buf = malloc((size_t)length + 1);
-    if (buf == NULL) {
-        perror(path);
-        fclose(file);
-        return NULL;
-    }
-
-    int ch;
-    size_t count = 0;
-    while ((ch = fgetc(file)) != EOF) {
-        if (is_command((char)ch)) {
-            buf[count] = (char)ch;
-            count++;
-        }
-    }
-
-    buf[count] = '\0';
-    *out_len = count;
-
-    fclose(file);
-    return buf;
-}
-
-size_t *match_brackets(const char *source, size_t length) {
+static size_t *match_brackets(const char *source, size_t length) {
     size_t *jump = malloc((length + 1) * sizeof *jump);
     size_t *stack = malloc((length + 1) * sizeof *stack);
     if (jump == NULL || stack == NULL) {
@@ -219,35 +160,4 @@ bool run(Machine *m) {
 void machine_free(Machine *m) {
     free(m->jump);
     free(m->tape);
-}
-
-int main(int argc, char *argv[]) {
-    if (argc != 2) {
-        fprintf(stderr, "usage: ./bf <file.bf>\n");
-        return 1;
-    }
-
-    size_t length = 0;
-    char *source = read_program(argv[1], &length);
-    if (source == NULL) {
-        return 1;
-    }
-
-    Machine m;
-    bool machine_success = machine_init(&m, source, length);
-    if (!machine_success) {
-        fprintf(stderr, "machine construction failed\n");
-        free(source);
-        return 1;
-    }
-
-    bool run_success = run(&m);
-    machine_free(&m);
-    free(source);
-    if (!run_success) {
-        fprintf(stderr, "run failed\n");
-        return 1;
-    }
-
-    return 0;
 }
