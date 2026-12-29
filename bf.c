@@ -152,6 +152,7 @@ bool run(const char *source, size_t length, const size_t *jump) {
                 putchar(tape[dp]);
                 break;
             case ',': {
+                fflush(stdout);
                 int key = getchar();
                 if (key == EOF) {
                     tape[dp] = 0;
